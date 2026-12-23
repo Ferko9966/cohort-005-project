@@ -11,7 +11,7 @@ import { renderComment } from "~/lib/comment-markdown.server";
 import { markdown, type Markdown } from "~/lib/text";
 import type { Db } from "./db";
 
-type ThreadComment = {
+type DiscussionEntry = {
   id: number;
   body: Markdown;
   createdAt: string;
@@ -24,12 +24,12 @@ type ThreadComment = {
     isInstructor: boolean;
     isPlatformAdmin: boolean;
   };
-  replies: ThreadComment[];
+  replies: DiscussionEntry[];
 };
 
-type DiscussionComment = Omit<ThreadComment, "replies"> & {
+type RenderedEntry = Omit<DiscussionEntry, "replies"> & {
   bodyHtml: string;
-  replies: DiscussionComment[];
+  replies: RenderedEntry[];
 };
 
 function getCommentRows(db: Db, lessonId: number) {
@@ -59,7 +59,7 @@ function getCommentRows(db: Db, lessonId: number) {
 
 type CommentRow = ReturnType<typeof getCommentRows>[number];
 
-function toThreadComment(row: CommentRow): ThreadComment {
+function toEntry(row: CommentRow): DiscussionEntry {
   const deleted = row.deletedAt !== null;
   return {
     id: row.id,
@@ -78,33 +78,35 @@ function toThreadComment(row: CommentRow): ThreadComment {
   };
 }
 
-function buildThread(rows: CommentRow[]): ThreadComment[] {
-  const byId = new Map<number, ThreadComment>();
+function buildDiscussion(rows: CommentRow[]): DiscussionEntry[] {
+  const byId = new Map<number, DiscussionEntry>();
   for (const row of rows) {
-    if (row.parentId === null) byId.set(row.id, toThreadComment(row));
+    if (row.parentId === null) byId.set(row.id, toEntry(row));
   }
   for (const row of rows) {
     if (row.parentId === null || row.deletedAt !== null) continue;
-    byId.get(row.parentId)?.replies.push(toThreadComment(row));
+    byId.get(row.parentId)?.replies.push(toEntry(row));
   }
-  // A deleted question with no replies left has nothing worth showing.
+  // A deleted Discussion Question with no Discussion Replies left has nothing worth showing.
   return [...byId.values()].filter((c) => !c.deleted || c.replies.length > 0);
 }
 
 // Comments are untrusted input, so this must be renderComment — never
 // renderMarkdown, which lets raw HTML through for trusted lesson content.
-function renderThread(thread: ThreadComment[]): Promise<DiscussionComment[]> {
+function renderDiscussion(
+  entries: DiscussionEntry[]
+): Promise<RenderedEntry[]> {
   return Promise.all(
-    thread.map(async (comment) => ({
+    entries.map(async (comment) => ({
       ...comment,
       bodyHtml: comment.deleted ? "" : await renderComment(comment.body),
-      replies: await renderThread(comment.replies),
+      replies: await renderDiscussion(comment.replies),
     }))
   );
 }
 
 export function getDiscussion(db: Db, lessonId: number) {
-  return renderThread(buildThread(getCommentRows(db, lessonId)));
+  return renderDiscussion(buildDiscussion(getCommentRows(db, lessonId)));
 }
 
 export function isCommentOnLesson(
