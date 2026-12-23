@@ -8,7 +8,7 @@ import {
   type Capability,
   type CourseRef,
 } from "~/modules/permissions/course-permissions.server";
-import { lessonPage } from "~/modules/lesson/index.server";
+import { lessonPage, type QuizResult } from "~/modules/lesson/index.server";
 import {
   createComment,
   deleteComment,
@@ -20,6 +20,7 @@ import { getNote, saveNote } from "~/lib/notes.server";
 import { MAX_NOTE_LENGTH } from "~/lib/notes";
 import { renderMarkdown } from "~/lib/markdown.server";
 import { formatDuration } from "~/lib/utils";
+import { parseQuizSubmission } from "~/lib/quiz-submission";
 import { parseFormData } from "~/lib/validation";
 import { BookmarkToggle } from "~/components/bookmark-toggle";
 import { CommentThread } from "~/components/comment-thread";
@@ -28,7 +29,6 @@ import { LessonCompletion } from "~/components/lesson-completion";
 import { LessonNavigation } from "~/components/lesson-navigation";
 import { LessonNote } from "~/components/lesson-note";
 import { LessonQuiz } from "~/components/lesson-quiz";
-import type { QuizResult } from "~/components/lesson-quiz-result";
 import { LessonSidebar } from "~/components/lesson-sidebar";
 import { LockedLesson } from "~/components/locked-lesson";
 import { YouTubePlayer } from "~/components/youtube-player";
@@ -296,26 +296,15 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
-      throw data("Invalid quiz ID", { status: 400 });
-    }
-    // Collect answers: form fields named "question-{questionId}" with value = optionId
-    const selectedAnswers: Record<number, number> = {};
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
-      }
+    const submission = parseQuizSubmission(formData);
+    if (!submission.success) {
+      throw data("Invalid quiz submission", { status: 400 });
     }
 
     const result = lessonPage.submitQuiz(
       currentUserId,
-      { lessonId, quizId },
-      selectedAnswers
+      { lessonId, ...submission.data },
+      new Date()
     );
     if (!result) {
       throw data("Quiz not found", { status: 404 });

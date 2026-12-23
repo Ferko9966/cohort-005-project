@@ -72,9 +72,23 @@ function getCourseProgress(db: Db, studentId: number, courseId: number) {
       and(eq(lessonProgress.userId, studentId), eq(modules.courseId, courseId))
     )
     .all();
-  const statuses: Record<number, string> = {};
+  const statuses: Record<number, LessonProgressStatus> = {};
   for (const row of rows) statuses[row.lessonId] = row.status;
   return statuses;
+}
+
+type WatchEvent = {
+  studentId: number;
+  lessonId: number;
+  eventType: string;
+  positionSeconds: number;
+  now: Date;
+};
+
+export function recordWatch(db: Db, { studentId, now, ...event }: WatchEvent) {
+  db.insert(videoWatchEvents)
+    .values({ userId: studentId, ...event, createdAt: now.toISOString() })
+    .run();
 }
 
 function getWatchState(

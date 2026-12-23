@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as schema from "~/db/schema";
 import { QuestionType } from "~/db/schema";
-import { addQuiz, setupCourse, type CourseFixture } from "./fixtures";
+import { addQuiz, NOW, setupCourse, type CourseFixture } from "./fixtures";
 
 let fixture: CourseFixture;
 let quiz: ReturnType<typeof addQuiz>;
@@ -24,8 +24,8 @@ function submit(rightAnswers: number, lessonId = fixture.lessons.a.id) {
   );
   return fixture.page.submitQuiz(
     fixture.user.id,
-    { lessonId, quizId: quiz.id },
-    answers
+    { lessonId, quizId: quiz.id, answers },
+    NOW
   );
 }
 
@@ -94,8 +94,12 @@ describe("submitting a quiz", () => {
     const [first, second] = quiz.questions;
     const result = fixture.page.submitQuiz(
       fixture.user.id,
-      { lessonId: fixture.lessons.a.id, quizId: quiz.id },
-      { [first.id]: first.right, [second.id]: second.wrong }
+      {
+        lessonId: fixture.lessons.a.id,
+        quizId: quiz.id,
+        answers: { [first.id]: first.right, [second.id]: second.wrong },
+      },
+      NOW
     );
 
     expect(
@@ -120,12 +124,14 @@ describe("submitting a quiz", () => {
   it("records an attempt with no answers", () => {
     const result = fixture.page.submitQuiz(
       fixture.user.id,
-      { lessonId: fixture.lessons.a.id, quizId: quiz.id },
-      {}
+      { lessonId: fixture.lessons.a.id, quizId: quiz.id, answers: {} },
+      NOW
     );
 
     expect(result).toMatchObject({ score: 0, passed: false, totalCorrect: 0 });
-    expect(fixture.db.select().from(schema.quizAttempts).all()).toHaveLength(1);
+    expect(fixture.db.select().from(schema.quizAttempts).all()).toMatchObject([
+      { userId: fixture.user.id, attemptedAt: NOW.toISOString() },
+    ]);
   });
 
   it("marks every answer wrong when no option is correct", () => {
@@ -143,8 +149,8 @@ describe("submitting a quiz", () => {
     expect(
       fixture.page.submitQuiz(
         fixture.user.id,
-        { lessonId: fixture.lessons.b.id, quizId: empty.id },
-        {}
+        { lessonId: fixture.lessons.b.id, quizId: empty.id, answers: {} },
+        NOW
       )
     ).toMatchObject({ score: 0, totalQuestions: 0 });
   });

@@ -2,9 +2,12 @@ import { db } from "~/db";
 import type { Db } from "./lib/db";
 import { getDiscussion, isCommentOnLesson } from "./lib/discussion";
 import { getLessonInCourse } from "./lib/outline";
-import { completeLesson, openLesson } from "./lib/progress";
+import { completeLesson, openLesson, recordWatch } from "./lib/progress";
 import { getQuiz } from "./lib/quiz";
 import { submitQuiz, type QuizAnswers } from "./lib/quiz-scoring";
+
+export type { Quiz } from "./lib/quiz";
+export type { QuizResult } from "./lib/quiz-scoring";
 
 /**
  * What the lesson page shows and records. The app uses `lessonPage`, which
@@ -30,6 +33,15 @@ export function createLessonPage(database: Db) {
       completeLesson(database, { studentId, lessonId, now });
     },
 
+    /** Records where the Student is in the video, for the page to resume from. */
+    recordWatch(
+      studentId: number,
+      event: { lessonId: number; eventType: string; positionSeconds: number },
+      now: Date
+    ) {
+      recordWatch(database, { studentId, ...event, now });
+    },
+
     /** The lesson's quiz, without the answers, and the Person's best attempt. */
     getQuiz(lessonId: number, personId: number | null) {
       return getQuiz(database, lessonId, personId);
@@ -38,10 +50,10 @@ export function createLessonPage(database: Db) {
     /** Scores and records an attempt. Null when the lesson has no such quiz. */
     submitQuiz(
       studentId: number,
-      quizRef: { lessonId: number; quizId: number },
-      answers: QuizAnswers
+      submission: { lessonId: number; quizId: number; answers: QuizAnswers },
+      now: Date
     ) {
-      return submitQuiz(database, { studentId, ...quizRef, answers });
+      return submitQuiz(database, { studentId, ...submission, now });
     },
 
     /** The lesson's comments, rendered to sanitised HTML, replies nested. */
