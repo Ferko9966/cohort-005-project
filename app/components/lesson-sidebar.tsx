@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, ChevronDown, Circle, PlayCircle } from "lucide-react";
 import { LessonProgressStatus } from "~/db/schema";
@@ -14,11 +14,11 @@ type LessonSidebarProps = {
   course: { title: string; slug: string };
   curriculum: Curriculum;
   currentLessonId: number;
-  lessonProgressMap: Record<number, string>;
-  enrolled: boolean;
+  /** Empty for anyone who is not enrolled. */
+  statuses: Record<number, LessonProgressStatus>;
 };
 
-function StatusIcon({ status }: { status: string | undefined }) {
+function StatusIcon({ status }: { status: LessonProgressStatus | undefined }) {
   if (status === LessonProgressStatus.Completed) {
     return <CheckCircle2 className="size-3.5 shrink-0 text-green-500" />;
   }
@@ -29,27 +29,29 @@ function StatusIcon({ status }: { status: string | undefined }) {
 }
 
 function SidebarLesson({
-  lesson,
-  page,
+  title,
+  path,
+  isCurrent,
+  status,
 }: {
-  lesson: Curriculum[number]["lessons"][number];
-  page: LessonSidebarProps;
+  title: string;
+  path: string;
+  isCurrent: boolean;
+  status: LessonProgressStatus | undefined;
 }) {
   return (
     <li>
       <Link
-        to={`/courses/${page.course.slug}/lessons/${lesson.id}`}
+        to={path}
         className={cn(
           "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
-          lesson.id === page.currentLessonId
+          isCurrent
             ? "bg-primary/10 font-medium text-primary"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         )}
       >
-        <StatusIcon
-          status={page.enrolled ? page.lessonProgressMap[lesson.id] : undefined}
-        />
-        <span className="truncate">{lesson.title}</span>
+        <StatusIcon status={status} />
+        <span className="truncate">{title}</span>
       </Link>
     </li>
   );
@@ -59,12 +61,12 @@ function SidebarModule({
   module: mod,
   isExpanded,
   onToggle,
-  page,
+  children,
 }: {
   module: Curriculum[number];
   isExpanded: boolean;
   onToggle: () => void;
-  page: LessonSidebarProps;
+  children: ReactNode;
 }) {
   return (
     <div className="mb-1">
@@ -81,19 +83,12 @@ function SidebarModule({
         <span className="flex-1 text-left">{mod.title}</span>
       </button>
 
-      {isExpanded && (
-        <ul className="ml-4 space-y-0.5 py-1">
-          {mod.lessons.map((lesson) => (
-            <SidebarLesson key={lesson.id} lesson={lesson} page={page} />
-          ))}
-        </ul>
-      )}
+      {isExpanded && <ul className="ml-4 space-y-0.5 py-1">{children}</ul>}
     </div>
   );
 }
 
-export function LessonSidebar(props: LessonSidebarProps) {
-  const { course, curriculum, currentLessonId } = props;
+function useExpandedModules(curriculum: Curriculum, currentLessonId: number) {
   const [expandedModules, setExpandedModules] = useState<Set<number>>(
     () =>
       new Set(
@@ -110,6 +105,20 @@ export function LessonSidebar(props: LessonSidebarProps) {
       return next;
     });
   }
+
+  return [expandedModules, toggleModule] as const;
+}
+
+export function LessonSidebar({
+  course,
+  curriculum,
+  currentLessonId,
+  statuses,
+}: LessonSidebarProps) {
+  const [expandedModules, toggleModule] = useExpandedModules(
+    curriculum,
+    currentLessonId
+  );
 
   return (
     <aside className="hidden w-72 shrink-0 border-r border-border lg:block">
@@ -130,8 +139,17 @@ export function LessonSidebar(props: LessonSidebarProps) {
               module={mod}
               isExpanded={expandedModules.has(mod.id)}
               onToggle={() => toggleModule(mod.id)}
-              page={props}
-            />
+            >
+              {mod.lessons.map((lesson) => (
+                <SidebarLesson
+                  key={lesson.id}
+                  title={lesson.title}
+                  path={`/courses/${course.slug}/lessons/${lesson.id}`}
+                  isCurrent={lesson.id === currentLessonId}
+                  status={statuses[lesson.id]}
+                />
+              ))}
+            </SidebarModule>
           ))}
         </nav>
       </div>
