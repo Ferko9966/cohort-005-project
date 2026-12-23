@@ -45,7 +45,11 @@ export function LessonNote({ note }: { note: Note | null }) {
           <Button type="submit" size="sm" disabled={isSaving}>
             {isSaving ? "Saving..." : "Save"}
           </Button>
-          {error && <span className="text-sm text-red-600">{error}</span>}
+          {error && (
+            <span role="alert" className="text-sm text-red-600">
+              {error}
+            </span>
+          )}
           {!error && note && (
             <span
               suppressHydrationWarning

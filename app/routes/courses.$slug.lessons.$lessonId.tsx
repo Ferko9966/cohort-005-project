@@ -125,7 +125,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       curriculum,
       module: mod,
       lesson: { id: lesson.id, title: lesson.title },
-      enrolled,
       lockedReason: view.reason,
     };
   }
@@ -330,16 +329,14 @@ function useAutoplay() {
   }, []);
 
   const toggle = useCallback(() => {
-    setEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AUTOPLAY_KEY, String(next));
-      } catch {
-        /* silently fail */
-      }
-      return next;
-    });
-  }, []);
+    const next = !enabled;
+    setEnabled(next);
+    try {
+      localStorage.setItem(AUTOPLAY_KEY, String(next));
+    } catch {
+      /* silently fail */
+    }
+  }, [enabled]);
 
   return [enabled, toggle] as const;
 }
@@ -387,13 +384,11 @@ function FullLesson({
 
   return (
     <div className="flex">
-      {/* Curriculum Sidebar */}
       <LessonSidebar
         course={course}
         curriculum={curriculum}
         currentLessonId={lesson.id}
-        lessonProgressMap={lessonProgressMap}
-        enrolled={enrolled}
+        statuses={enrolled ? lessonProgressMap : {}}
       />
 
       <div className="flex-1 p-6 lg:p-8">
@@ -404,7 +399,6 @@ function FullLesson({
         />
 
         <div className="mx-auto max-w-4xl">
-          {/* Lesson Title */}
           <div className="mb-2 flex items-start justify-between gap-3">
             <h1 className="text-3xl font-bold">{lesson.title}</h1>
             {currentUserId && <BookmarkToggle bookmarked={bookmarked} />}
@@ -430,7 +424,6 @@ function FullLesson({
             )}
           </div>
 
-          {/* YouTube Video */}
           {lesson.videoUrl && (
             <YouTubePlayer
               videoUrl={lesson.videoUrl}
@@ -449,7 +442,6 @@ function FullLesson({
               Keyed so the next lesson never opens with this lesson's text. */}
           {currentUserId && <LessonNote key={lesson.id} note={note} />}
 
-          {/* Lesson Content */}
           {contentHtml && (
             <div
               className="prose prose-neutral dark:prose-invert mb-8 max-w-none"
@@ -466,7 +458,6 @@ function FullLesson({
             </Card>
           )}
 
-          {/* Quiz Section */}
           {quiz && enrolled && currentUserId && (
             <LessonQuiz
               quiz={quiz}
@@ -475,16 +466,16 @@ function FullLesson({
             />
           )}
 
-          {/* Mark Complete / Up Next */}
           {enrolled && currentUserId && (
             <div className="mb-8">
               <LessonCompletion
                 lessonId={lesson.id}
                 completed={lessonStatus === LessonProgressStatus.Completed}
-                nextLesson={nextLesson}
-                nextLessonPath={
-                  nextLesson &&
-                  `/courses/${course.slug}/lessons/${nextLesson.id}`
+                next={
+                  nextLesson && {
+                    title: nextLesson.title,
+                    path: `/courses/${course.slug}/lessons/${nextLesson.id}`,
+                  }
                 }
               />
             </div>

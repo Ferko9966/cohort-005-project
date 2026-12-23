@@ -6,24 +6,20 @@ import { Button } from "~/components/ui/button";
 type LessonCompletionProps = {
   lessonId: number;
   completed: boolean;
-  nextLesson: { title: string } | null;
-  nextLessonPath: string | null;
+  next: { title: string; path: string } | null;
 };
 
-function CompletedLesson({
-  nextLesson,
-  nextLessonPath,
-}: Pick<LessonCompletionProps, "nextLesson" | "nextLessonPath">) {
+function CompletedLesson({ next }: Pick<LessonCompletionProps, "next">) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex items-center gap-2 text-green-600">
         <CheckCircle2 className="size-5" />
         <span className="font-medium">Lesson completed</span>
       </div>
-      {nextLesson && nextLessonPath && (
-        <Link to={nextLessonPath}>
+      {next && (
+        <Link to={next.path}>
           <Button variant="outline" size="sm">
-            Up next: {nextLesson.title}
+            Up next: {next.title}
             <ChevronRight className="ml-1 size-4" />
           </Button>
         </Link>
@@ -51,33 +47,28 @@ function NextLessonLabel({
 export function LessonCompletion({
   lessonId,
   completed,
-  nextLesson,
-  nextLessonPath,
+  next,
 }: LessonCompletionProps) {
   const fetcher = useFetcher({ key: `mark-complete-${lessonId}` });
   const navigate = useNavigate();
   const isMarking = fetcher.state !== "idle";
   const justCompleted = fetcher.data?.success;
+  const nextPath = next?.path;
 
   useEffect(() => {
-    if (justCompleted && nextLessonPath) navigate(nextLessonPath);
-  }, [justCompleted, nextLessonPath, navigate]);
+    if (justCompleted && nextPath) navigate(nextPath);
+  }, [justCompleted, nextPath, navigate]);
 
   if (completed || justCompleted) {
-    return (
-      <CompletedLesson
-        nextLesson={nextLesson}
-        nextLessonPath={nextLessonPath}
-      />
-    );
+    return <CompletedLesson next={next} />;
   }
 
   return (
     <fetcher.Form method="post">
       <input type="hidden" name="intent" value="mark-complete" />
       <Button disabled={isMarking}>
-        {nextLesson ? (
-          <NextLessonLabel isMarking={isMarking} title={nextLesson.title} />
+        {next ? (
+          <NextLessonLabel isMarking={isMarking} title={next.title} />
         ) : (
           <>
             <CheckCircle2 className="mr-2 size-4" />

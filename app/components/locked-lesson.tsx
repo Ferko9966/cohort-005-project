@@ -12,7 +12,6 @@ type LockedLessonProps = {
   curriculum: Curriculum;
   module: { id: number; title: string };
   lesson: { id: number; title: string };
-  enrolled: boolean;
   lockedReason: DenialReason;
 };
 
@@ -83,7 +82,6 @@ export function LockedLesson({
   curriculum,
   module: mod,
   lesson,
-  enrolled,
   lockedReason,
 }: LockedLessonProps) {
   return (
@@ -92,8 +90,7 @@ export function LockedLesson({
         course={course}
         curriculum={curriculum}
         currentLessonId={lesson.id}
-        lessonProgressMap={{}}
-        enrolled={enrolled}
+        statuses={{}}
       />
 
       <div className="flex-1 p-6 lg:p-8">
