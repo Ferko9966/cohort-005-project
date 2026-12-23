@@ -49,7 +49,11 @@ describe("the lesson's discussion", () => {
     expect(thread[0]).toMatchObject({
       body: "**Why?**",
       deleted: false,
-      author: { name: "Test User", isInstructor: false },
+      author: {
+        name: "Test User",
+        isInstructor: false,
+        isPlatformAdmin: false,
+      },
       replies: [{ body: "Because", author: { isInstructor: true } }],
     });
     expect(thread[0].bodyHtml).toContain("<strong>Why?</strong>");

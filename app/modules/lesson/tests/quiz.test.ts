@@ -128,6 +128,15 @@ describe("submitting a quiz", () => {
     expect(fixture.db.select().from(schema.quizAttempts).all()).toHaveLength(1);
   });
 
+  it("marks every answer wrong when no option is correct", () => {
+    fixture.db.update(schema.quizOptions).set({ isCorrect: false }).run();
+
+    const result = submit(10);
+
+    expect(result?.totalCorrect).toBe(0);
+    expect(result?.questionResults[0].correctOptionId).toBeNull();
+  });
+
   it("scores a quiz with no questions as 0", () => {
     const empty = addQuiz(fixture, fixture.lessons.b.id, []);
 
