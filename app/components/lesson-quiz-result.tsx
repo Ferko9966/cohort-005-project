@@ -5,25 +5,12 @@ import {
   Trophy,
   XCircle,
 } from "lucide-react";
-import type { Quiz, QuizQuestion } from "~/components/lesson-quiz";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
+import type { Quiz, QuizResult } from "~/modules/lesson/index.server";
 
-type QuestionResult = {
-  questionId: number;
-  correct: boolean;
-  selectedOptionId: number | null;
-  correctOptionId: number | null;
-};
-
-export type QuizResult = {
-  score: number;
-  passed: boolean;
-  grade: string;
-  totalCorrect: number;
-  totalQuestions: number;
-  questionResults: QuestionResult[];
-};
+type QuizQuestion = Quiz["questions"][number];
+type QuestionResult = QuizResult["questionResults"][number];
 
 function ResultSummary({ result }: { result: QuizResult }) {
   return (

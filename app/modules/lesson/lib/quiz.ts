@@ -66,3 +66,5 @@ export function getQuiz(db: Db, lessonId: number, personId: number | null) {
     personId === null ? null : getBestAttempt(db, personId, record.id);
   return { quiz, bestAttempt: bestAttempt ?? null };
 }
+
+export type Quiz = NonNullable<ReturnType<typeof getQuiz>["quiz"]>;

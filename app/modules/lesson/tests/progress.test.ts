@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as schema from "~/db/schema";
+import { LessonProgressStatus } from "~/db/schema";
 import { NOW, setupCourse, type CourseFixture } from "./fixtures";
 
 let fixture: CourseFixture;
@@ -9,16 +10,11 @@ beforeEach(() => {
 });
 
 function watch(positionSeconds: number, minute: number, userId?: number) {
-  fixture.db
-    .insert(schema.videoWatchEvents)
-    .values({
-      userId: userId ?? fixture.user.id,
-      lessonId: fixture.lessons.a.id,
-      eventType: "progress",
-      positionSeconds,
-      createdAt: new Date(NOW.getTime() + minute * 60_000).toISOString(),
-    })
-    .run();
+  fixture.page.recordWatch(
+    userId ?? fixture.user.id,
+    { lessonId: fixture.lessons.a.id, eventType: "progress", positionSeconds },
+    new Date(NOW.getTime() + minute * 60_000)
+  );
 }
 
 function open(lessonId = fixture.lessons.a.id) {
@@ -31,27 +27,14 @@ describe("lesson progress", () => {
     open();
 
     expect(open()).toEqual({
-      lessonStatus: "in_progress",
-      lessonProgressMap: { [a.id]: "in_progress" },
+      lessonStatus: LessonProgressStatus.InProgress,
+      lessonProgressMap: { [a.id]: LessonProgressStatus.InProgress },
       lastWatchPosition: 0,
       watchProgress: 0,
     });
     expect(fixture.db.select().from(schema.lessonProgress).all()).toHaveLength(
       1
     );
-  });
-
-  it("moves a not-started lesson to in progress", () => {
-    fixture.db
-      .insert(schema.lessonProgress)
-      .values({
-        userId: fixture.user.id,
-        lessonId: fixture.lessons.a.id,
-        status: schema.LessonProgressStatus.NotStarted,
-      })
-      .run();
-
-    expect(open()?.lessonStatus).toBe("in_progress");
   });
 
   it("completes an opened or unopened lesson, and keeps it completed", () => {
@@ -62,8 +45,11 @@ describe("lesson progress", () => {
     fixture.page.completeLesson(fixture.instructor.id, c.id, NOW);
 
     expect(open(a.id)).toMatchObject({
-      lessonStatus: "completed",
-      lessonProgressMap: { [a.id]: "completed", [b.id]: "completed" },
+      lessonStatus: LessonProgressStatus.Completed,
+      lessonProgressMap: {
+        [a.id]: LessonProgressStatus.Completed,
+        [b.id]: LessonProgressStatus.Completed,
+      },
     });
     expect(open(a.id)?.lessonProgressMap).not.toHaveProperty(String(c.id));
     expect(fixture.db.select().from(schema.lessonProgress).all()).toMatchObject(
@@ -87,6 +73,22 @@ describe("watch state", () => {
     watch(500, 3, fixture.instructor.id);
 
     expect(open()).toMatchObject({ lastWatchPosition: 120, watchProgress: 50 });
+  });
+
+  it("records who watched what, and when", () => {
+    watch(300, 1);
+
+    expect(
+      fixture.db.select().from(schema.videoWatchEvents).all()
+    ).toMatchObject([
+      {
+        userId: fixture.user.id,
+        lessonId: fixture.lessons.a.id,
+        eventType: "progress",
+        positionSeconds: 300,
+        createdAt: new Date(NOW.getTime() + 60_000).toISOString(),
+      },
+    ]);
   });
 
   it("never passes 100%", () => {

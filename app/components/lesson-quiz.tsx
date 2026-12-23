@@ -2,26 +2,12 @@ import { useEffect, useState } from "react";
 import type { FetcherWithComponents } from "react-router";
 import { toast } from "sonner";
 import { HelpCircle, RotateCcw, Trophy } from "lucide-react";
-import {
-  LessonQuizResult,
-  type QuizResult,
-} from "~/components/lesson-quiz-result";
+import { LessonQuizResult } from "~/components/lesson-quiz-result";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
+import type { Quiz, QuizResult } from "~/modules/lesson/index.server";
 
-export type QuizQuestion = {
-  id: number;
-  questionText: string;
-  options: Array<{ id: number; optionText: string }>;
-};
-
-export type Quiz = {
-  id: number;
-  title: string;
-  passingScore: number;
-  questions: QuizQuestion[];
-};
-
+type QuizQuestion = Quiz["questions"][number];
 type QuizFetcher = FetcherWithComponents<{ quizResult?: QuizResult }>;
 
 function PassedQuiz({

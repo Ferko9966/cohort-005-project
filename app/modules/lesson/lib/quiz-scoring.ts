@@ -49,14 +49,21 @@ type Attempt = {
   score: number;
   passed: boolean;
   questionResults: QuestionResult[];
+  now: Date;
 };
 
 function recordAttempt(db: Db, attempt: Attempt) {
-  const { studentId, quizId, score, passed, questionResults } = attempt;
+  const { studentId, quizId, score, passed, questionResults, now } = attempt;
   return db.transaction((tx) => {
     const { id } = tx
       .insert(quizAttempts)
-      .values({ userId: studentId, quizId, score, passed })
+      .values({
+        userId: studentId,
+        quizId,
+        score,
+        passed,
+        attemptedAt: now.toISOString(),
+      })
       .returning({ id: quizAttempts.id })
       .get();
     const answers = questionResults.flatMap(
@@ -77,9 +84,10 @@ export function submitQuiz(
     lessonId: number;
     quizId: number;
     answers: QuizAnswers;
+    now: Date;
   }
 ) {
-  const { studentId, lessonId, quizId, answers } = submission;
+  const { studentId, lessonId, quizId, answers, now } = submission;
   // Scoped to the lesson so a quiz elsewhere can't be reached by posting its id.
   const quiz = db
     .select({ id: quizzes.id })
@@ -101,6 +109,7 @@ export function submitQuiz(
     score,
     passed,
     questionResults,
+    now,
   });
 
   return {
@@ -113,3 +122,5 @@ export function submitQuiz(
     questionResults,
   };
 }
+
+export type QuizResult = NonNullable<ReturnType<typeof submitQuiz>>;
